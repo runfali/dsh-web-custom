@@ -1,5 +1,5 @@
 {
-  "name": "dsh-web-custom",
+  "name": "@runfa.li/dsh-web-custom",
   "version": "0.4.0",
   "description": "DSH web bundle: swappable search and fetch providers for the native web_search / web_fetch seams (AnySearch or any JSON search endpoint), plus standalone CDP and Tavily extract tools.",
   "type": "module",
@@ -19,6 +19,9 @@
     "LICENSE"
   ],
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "keywords": [
     "dsh",
     "dsh-plugin",

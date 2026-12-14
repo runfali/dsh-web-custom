@@ -1,9 +1,9 @@
 # dsh-web-custom bundle patch
 #
 # 安装（标准 bundle 插件，不改 dsh 源码）：
-#   dsh plugin --profile desktop add dsh-web-custom   # or: add /path/to/this/checkout
+#   dsh plugin --profile desktop add @runfa.li/dsh-web-custom   # or: add /path/to/this/checkout
 # 卸载：
-#   dsh plugin --profile desktop remove dsh-web-custom
+#   dsh plugin --profile desktop remove @runfa.li/dsh-web-custom
 # 安装/卸载后重启 dsh 生效。
 #
 # 本包一个补丁干两件事：
@@ -23,7 +23,7 @@
 
 - insert:
     - id: web-custom
-      name: 'dsh-web-custom'
+      name: '@runfa.li/dsh-web-custom'
       config:
         searchApi: auto
         searchUrl: 'https://api.anysearch.com/v1/search'
