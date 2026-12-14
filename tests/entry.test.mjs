@@ -247,7 +247,7 @@ ok("client FIELD_VIEWS 是 FIELD_KEYS 的输入框子集（4 个开关单独渲�
 // ---------------------------------------------------------------------------
 // 6. manifest / engines / 依赖卫生
 // ---------------------------------------------------------------------------
-assert.equal(pkg.version, "0.4.0");
+assert.equal(pkg.version, "0.4.1");
 assert.equal(pkg.main, "src/index.js");
 assert.equal(pkg.exports["."], "./src/index.js");
 assert.equal(pkg.exports["./client"], "./lib/client.js");
@@ -258,7 +258,7 @@ assert.ok(pkg.dsh.client.inject.includes("@deepseek-ai/dsh-client-ui-primitives"
 for (const f of ["src", "lib", "tests", "cordis.patch.yml", "README.md", "LICENSE"]) {
   assert.ok(pkg.files.includes(f), "files must ship " + f);
 }
-ok("manifest：0.4.0 / exports / bundle patch / client 平台与 inject 声明");
+ok("manifest：0.4.1 / exports / bundle patch / client 平台与 inject 声明");
 
 const clause = pkg.dsh.engines.dsh;
 for (const name of ["@deepseek-ai/dsh", "@deepseek-ai/dsh-settings", "@deepseek-ai/dsh-tools"]) {

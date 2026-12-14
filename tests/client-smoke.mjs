@@ -81,8 +81,8 @@ const requireStub = (specifier) => {
 new Function("code", "return eval(code)")(readFileSync(new URL("../lib/client.js", import.meta.url), "utf8"));
 
 console.log("== bundle 加载 ==");
-assert.equal(bundleId, "dsh-web-custom", "bundle id 必须等于包名");
-ok("bundle id = dsh-web-custom（与 package.json name 一致）");
+assert.equal(bundleId, "@runfa.li/dsh-web-custom", "bundle id 必须等于包名");
+ok("bundle id = @runfa.li/dsh-web-custom（与 package.json name 一致）");
 
 const exportsRef = bundleFactory(requireStub);
 assert.deepEqual([...exportsRef.inject], ["slots", "locale", "configForms"], "exports.inject 必须是短服务名集合");
