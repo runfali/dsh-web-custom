@@ -14,7 +14,7 @@
  * 运行：node tests/entry.test.mjs
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -265,16 +265,28 @@ for (const name of ["@deepseek-ai/dsh", "@deepseek-ai/dsh-settings", "@deepseek-
   assert.equal(pkg.peerDependencies[name], clause, name + " peer 区间必须与 dsh.engines.dsh 逐字一致");
 }
 const req = createRequire(import.meta.url);
-let semver;
-for (const candidate of ["semver", "@deepseek-ai/dsh/node_modules/semver"]) {
-  try { semver = req(candidate); break; } catch { /* next */ }
+// semver 是 @deepseek-ai/dsh 的依赖，pnpm 布局下落在 .pnpm/semver@<ver>/（顶层无裸名）：
+// 除了裸名再扫 .pnpm 目录，版本号不写死——避免升级后静默跳过交叉验证（同族 dsh-prompt-injector 同款）。
+function loadHostSemver() {
+  for (const candidate of ["semver", "@deepseek-ai/dsh/node_modules/semver"]) {
+    try { return req(candidate); } catch { /* next */ }
+  }
+  try {
+    const pnpmDir = join(root, "node_modules", ".pnpm");
+    for (const entry of readdirSync(pnpmDir)) {
+      if (!entry.startsWith("semver@")) continue;
+      try { return req(join(pnpmDir, entry, "node_modules", "semver")); } catch { /* next */ }
+    }
+  } catch { /* .pnpm absent */ }
+  return null;
 }
+const semver = loadHostSemver();
 if (semver && typeof semver.satisfies === "function") {
-  for (const [version, expected] of [["0.2.2-rc.1", true], ["0.2.2", true], ["0.3.0", false], ["0.1.8", false]]) {
+  for (const [version, expected] of [["0.2.2-rc.1", true], ["0.2.2", true], ["0.3.0-rc.1", true], ["0.3.0", true], ["0.4.0", false], ["0.1.8", false]]) {
     assert.equal(semver.satisfies(version, clause), expected, "strict semver disagrees for " + version);
     assert.equal(semver.satisfies(version, clause, { includePrerelease: true }), expected, "host gate disagrees for " + version);
   }
-  ok("engines/peer：真实 semver 核验（0.2.2-rc.1 放行，0.3.0 / 0.1.8 排除）");
+  ok("engines/peer：真实 semver 核验（0.3.0-rc.1 / 0.3.0 放行，0.4.0 / 0.1.8 排除）");
 } else {
   ok("semver 不可解析，跳过交叉验证（不假绿）");
 }

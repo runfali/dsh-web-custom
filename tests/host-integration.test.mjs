@@ -1,7 +1,7 @@
 /**
  * host-integration.test.mjs —— 真宿主对象契约测试（不是自造桩）。
  *
- * 用本仓 devDependencies 里的 dsh 0.2.2-rc.1 真实包驱动本插件：
+ * 用本仓 devDependencies 里的 dsh 0.3.0-rc.1 真实包驱动本插件：
  *   1. 真实 Cordis Context + 真实 WebRuntime：apply 后 custom / anysearch 两个 provider
  *      真注册进 host 注册表（搜索与抓取分别一张表）
  *   2. 真实 ctx.web.search() 全链路：provider 选择 → 我们的 provider → seam capSources
@@ -13,7 +13,7 @@
  *   6. 真实 ToolRuntime：两个独立工具进真注册表，schema 投影保留 url / 去掉 query
  *   7. 真实 SettingsForms：describe() 枚举到 web-custom、29 字段默认值、volatile 可写、
  *      schema 外字段被拒
- *   8. 真实兼容闸 evaluatePluginCompatibility 接受本仓 peer 区间并拒绝 0.3.0
+ *   8. 真实兼容闸 evaluatePluginCompatibility 接受 0.3.0-rc.1 / 0.3.0 并拒绝 0.4.0
  *   9. 真实 client 包：dsh.client.inject 四包存在且是 web bundle；primitives 导出本卡组件
  *
  * 依赖解析：本仓 node_modules（devDependencies，与宿主同版）→ @deepseek-ai/dsh 包依赖树。
@@ -23,7 +23,7 @@
  */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
@@ -122,7 +122,7 @@ async function makeHost(webConfig, pluginConfig) {
   // SystemPrompt 必须先注册（ToolRuntime 构造期就访问 ctx.systemPrompt.tools）。
   const systemPrompt = new SystemPrompt(app, {});
   const web = new WebRuntime(app, resolved);
-  const tools = new ToolRuntime(app, { mode: "native" });
+  const tools = new ToolRuntime(app); // 0.3 ToolsService 构造期只收 ctx
   const ctx = app.extend({ web, tools, systemPrompt });
   ENTRY.apply(ctx, pluginConfig ?? liveConfig());
   await new Promise((resolve) => setTimeout(resolve, 30));
@@ -267,17 +267,21 @@ ok("真实注册表：同 id 第二个 provider → WEB_DUPLICATE_PROVIDER（新
 // ---------------------------------------------------------------------------
 {
   const host = await makeHost({});
-  const visible = [...host.tools.view().visible.keys()].sort();
-  assert.deepEqual(visible, ["web_fetch_cdp", "web_fetch_tavily"], "real registry must carry both tools: " + JSON.stringify(visible));
-  const schemas = host.tools.schemas();
+  // 0.3 ToolsService 是 scope 注册表：无 root 时 getAll() 会抛 ToolRegistryUnavailableError，
+  // 查注册面用 names().known + registered(name)，投影用导出的 projectToolSchema。
+  const known = [...host.tools.names().known].sort();
+  assert.deepEqual(known, ["web_fetch_cdp", "web_fetch_tavily"], "real registry must carry both tools: " + JSON.stringify(known));
+  assert.equal(typeof toolsMod.projectToolSchema, "function", "0.3 dsh-tools must export projectToolSchema");
   for (const name of ["web_fetch_cdp", "web_fetch_tavily"]) {
-    const schema = schemas.find((s) => s.name === name);
+    const definition = host.tools.registered(name);
+    assert.ok(definition, name + " must resolve through registered()");
+    const schema = toolsMod.projectToolSchema(definition, false);
     assert.ok(schema, name + " must appear in the schema projection");
     assert.ok(schema.parameters.properties.url, name + " must keep the url parameter");
     assert.equal(Object.hasOwn(schema.parameters.properties, "query"), false, name + " must not resurrect the legacy query parameter");
   }
 }
-ok("真实 ToolRuntime：两工具入表，schema 投影保留 url / 去掉 query");
+ok("真实 ToolRuntime（0.3 names/registered + projectToolSchema）：两工具入表，投影保留 url / 去掉 query");
 
 // ---------------------------------------------------------------------------
 // 6. 真实 SettingsForms（0.2.2 契约）
@@ -344,15 +348,15 @@ ok("真实 SettingsForms：web-custom 可见 / applies=live / 29 字段默认值
 // 7. 真实兼容闸
 // ---------------------------------------------------------------------------
 {
-  for (const version of ["0.2.2-rc.1", "0.2.2", "0.2.1", "0.2.0", "0.1.7-rc.1", "0.1.5-rc.1"]) {
+  for (const version of ["0.3.0-rc.1", "0.3.0", "0.2.2-rc.1", "0.2.2", "0.2.1", "0.2.0", "0.1.7-rc.1", "0.1.5-rc.1"]) {
     assert.equal(evaluatePluginCompatibility(pkg, {}, version), undefined, "compat gate must accept " + version);
   }
-  const rejected = evaluatePluginCompatibility(pkg, {}, "0.3.0");
-  assert.notEqual(rejected, undefined, "0.3.0 must be rejected (unverified upper bound)");
+  const rejected = evaluatePluginCompatibility(pkg, {}, "0.4.0");
+  assert.notEqual(rejected, undefined, "0.4.0 must be rejected (unverified upper bound)");
   const unmet = rejected.requirements ?? rejected.peers;
   assert.ok(Object.keys(unmet).includes("@deepseek-ai/dsh"), "rejection must name the dsh peer: " + JSON.stringify(rejected));
 }
-ok("真实兼容闸：接受 0.2.2-rc.1 / 0.2.x / 0.1.x，拒绝 0.3.0");
+ok("真实兼容闸：接受 0.3.0-rc.1 / 0.3.0 / 0.2.x / 0.1.x，拒绝 0.4.0");
 
 // ---------------------------------------------------------------------------
 // 8. client 半的真实包契约（源码级）
@@ -367,7 +371,10 @@ ok("真实兼容闸：接受 0.2.2-rc.1 / 0.2.x / 0.1.x，拒绝 0.3.0");
     assert.equal(manifest.dsh?.client?.platform, "web", name + " must be a web client bundle");
   }
   const primDir = resolveDepDir("@deepseek-ai/dsh-client-ui-primitives");
-  const primSrc = readFileSync(join(primDir, "lib", "index.js"), "utf8");
+  // 0.3 起组件在 client 束（lib/client.js）；旧宿主在 lib/index.js —— 两边都认，别读死一边。
+  const primEntry = ["lib/client.js", "lib/index.js"].map((rel) => join(primDir, rel)).find((p) => existsSync(p));
+  assert.ok(primEntry, "primitives must ship a client or index entry");
+  const primSrc = readFileSync(primEntry, "utf8");
   for (const name of ["SettingsForm", "SettingsValueField"]) {
     assert.ok(primSrc.includes(name), "real primitives must export " + name + " (client card depends on it)");
   }
